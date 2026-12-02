@@ -62,15 +62,15 @@ codex exec \
   --enable image_generation_animation \
   --skip-git-repo-check \
   -s workspace-write \
-  -C /Volumes/developer/flash-pinyin-workout \
-  -i /Volumes/developer/flash-pinyin-workout/art/pose_<NAME>.png \
+  -C "$PWD" \
+  -i "$PWD/art/pose_<NAME>.png" \
   - <<'EOF'
 Use the built-in image_gen tool (with GIF / animation output enabled) to generate a smooth, complete looping animated GIF of this exact cartoon-anime chibi muscle character doing <EXERCISE_DESCRIPTION>:
 - Cycle: <START_POSE> -> <MID_MOTION> -> <PEAK_EFFORT_POSE_WITH_EXPRESSION_OR_EFFECTS> -> smooth return to start, seamless loop (9 unique progressive frames ping-ponged into a 16-frame loop).
 - Keep 100% consistent character design from the attached reference image: exact same spiky dark hair, bright orange-red headband, cute simplified cartoon-anime chibi proportions, bold dark outlines, clean flat cel shading, black wristbands, black athletic shorts, orange-and-white mini sneakers.
 - Pure solid white background (or transparent background if supported) with generous margin on all sides and NO drawn floor line, NO camera shake, NO panning.
 - Keep both sneakers (and any ground contact points) anchored firmly on the exact same invisible horizontal ground baseline across every frame.
-- Copy/save the resulting GIF file to /Volumes/developer/flash-pinyin-workout/art/<NAME>_anim.gif and report its path, resolution, and frame count.
+- Copy/save the resulting GIF file to art/<NAME>_anim.gif in the current workspace and report its path, resolution, and frame count.
 EOF
 ```
 
@@ -95,7 +95,7 @@ Codex 生成完成后，确认以下 5 项均满足（否则让其定向重调�
 
 ## 四、Step 2：烘焙为 `512 × 512` 3×3 精灵图集
 
-项目中的烘焙脚本 [scripts/bake-workout-atlas.py](file:///Volumes/developer/flash-pinyin-workout/scripts/bake-workout-atlas.py) 已内置 `bake_pushup_gif_atlas(...)` 管线，其核心步骤包括：
+项目中的烘焙脚本 [scripts/bake-workout-atlas.py](../scripts/bake-workout-atlas.py) 已内置 `bake_animated_gif_atlas(...)` 管线，其核心步骤包括：
 
 1. **提取 9 个唯一关键帧（`frames 0..8`）**：利用对称往返循环，只存 9 帧即可还原 16 步顺滑动画，直接省下 44% 图集面积；
 2. **统一去底与白色保护区（`matte_rgb_array`）**：
@@ -118,7 +118,6 @@ Codex 生成完成后，确认以下 5 项均满足（否则让其定向重调�
 运行烘焙并目检 QA 图：
 
 ```sh
-cd /Volumes/developer/flash-pinyin-workout
 python3 scripts/bake-workout-atlas.py
 # 打开查看 dist/debug_inspect_pushup_sheet.png（确认无白边、无白洞、9 帧齐平橙线）
 ```
@@ -127,7 +126,7 @@ python3 scripts/bake-workout-atlas.py
 
 ## 五、Step 3：WGSL 着色器、状态机与 CPU 回退集成
 
-### 1. 状态机往返缓动帧索引（[src/rig.rs](file:///Volumes/developer/flash-pinyin-workout/src/rig.rs)）
+### 1. 状态机往返缓动帧索引（[src/rig.rs](../src/rig.rs)）
 
 使用单调递增的 `rep_clock` 驱动余弦往返曲线，天然在**动作起点（帧 0）和顶峰/贴地点（帧 8）产生自然的缓动停顿**，且打字加速时绝不出现相位跳变：
 
@@ -135,13 +134,13 @@ python3 scripts/bake-workout-atlas.py
 // 待机匀速循环，打字时 self.tempo 平滑加速至最高 2.65x
 self.rep_clock += dt * base_hz * self.tempo;
 let anim_u = (0.5 - 0.5 * self.rep_clock.cos()).clamp(0.0, 1.0);
-let frame_idx = anim_u * ((PUSHUP_FRAME_COUNT - 1) as f32); // 0.0 ..= 8.0
+let frame_idx = anim_u * ((ANIM_FRAME_COUNT - 1) as f32); // 0.0 ..= 8.0
 ```
 
-### 2. WGSL 3×3 精灵表采样（[src/workout.wgsl](file:///Volumes/developer/flash-pinyin-workout/src/workout.wgsl)）
+### 2. WGSL 3×3 精灵表采样（[src/workout.wgsl](../src/workout.wgsl)）
 
 ```wgsl
-fn sample_pushup_frame(p: vec2<f32>, frame_idx: f32) -> vec4<f32> {
+fn sample_anim_frame(p: vec2<f32>, frame_idx: f32) -> vec4<f32> {
     if (p.x < 0.008 || p.x > 0.992 || p.y < 0.008 || p.y > 0.992) {
         return vec4<f32>(0.0, 0.0, 0.0, 0.0);
     }
@@ -160,11 +159,11 @@ fn sample_pushup_frame(p: vec2<f32>, frame_idx: f32) -> vec4<f32> {
 - 底部锚定（`ground_v = 0.979`）的切姿弹性挤压拉伸（`pop_squash`）；
 - 高能/展示态外发光轮廓（`aura`）与深浅桌面自适应边缘光（`rim_strength`）。
 
-### 3. CPU 回退路径同步（[src/lib.rs](file:///Volumes/developer/flash-pinyin-workout/src/lib.rs)）
+### 3. CPU 回退路径同步（[src/lib.rs](../src/lib.rs)）
 
 当宿主运行于无 GPU 的 CPU 模式时，同样按当前 `frame_idx` 计算 `(col * 170, row * 170, 170, 170)` 裁剪传给 `canvas.draw_sprites(...)`，确保 CPU 与 Metal GPU 双端均播放完整逐帧动画。
 
-### 4. 单测守卫（[src/atlas.rs](file:///Volumes/developer/flash-pinyin-workout/src/atlas.rs)）
+### 4. 单测守卫（[src/atlas.rs](../src/atlas.rs)）
 
 在 `all_four_baked_atlases_decode_cleanly_within_gpu_budget` 单元测试中校验每个图集的解码尺寸、非透明像素数及总 GPU 字节数严格 `<= 4 * 1024 * 1024`，防止后续新增动画图集意外超限。
 

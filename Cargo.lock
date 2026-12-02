@@ -5,10 +5,14 @@ version = 4
 [[package]]
 name = "flash-pinyin-theme-abi"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0dd7a0ed15eab148eb14e14413cce161f8ee7e9d76460b1c04ddcd2506166e4f"
 
 [[package]]
 name = "flash-pinyin-theme-sdk"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "001d2c1223c25a32f2b9c22092925328feb69b7a256c02c45c1b185cee3f2513"
 dependencies = [
  "flash-pinyin-theme-abi",
 ]

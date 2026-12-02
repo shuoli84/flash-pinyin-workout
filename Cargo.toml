@@ -12,7 +12,7 @@ build = "build.rs"
 crate-type = ["cdylib"]
 
 [dependencies]
-flash-pinyin-theme-sdk = { path = "../s-ime/crates/flash-pinyin-theme-sdk" }
+flash-pinyin-theme-sdk = "0.1"
 
 [profile.release]
 # Always use opt-level = 3 (not "z"/"s"): keeps RLE decode & physics loops fast.

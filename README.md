@@ -1,42 +1,90 @@
 # Flash Pinyin Workout（闪电健身 · 迷你猛男）
 
-一个独立的 **Flash Pinyin（闪电拼音）** WASM 动态主题仓库：一位小巧可爱的简化卡通动漫（Q 版）肌肉小人站在候选条顶边持续撸铁锻炼，随着你的打字节奏加速并在「哑铃弯举 / 过顶推举 / 俯卧撑」之间自动切换动作，在上屏、连击或点击互动时触发金色闪星「双肱二头肌展示造型」！
+一个使用 **Rust + WebAssembly + WGSL** 编写的独立 **[Flash Pinyin（闪电拼音）](https://flash-pinyin.shuo23333.app)** 动态主题参考示例仓库，直接基于已发布到 crates.io 的 [`flash-pinyin-theme-sdk`](https://crates.io/crates/flash-pinyin-theme-sdk) 构建。
 
-## 特性一览
+一位小巧可爱的卡通动漫（Q 版）肌肉小人站在候选条顶边持续撸铁锻炼：随着你的打字节奏实时提速并在 **「哑铃弯举 → 过顶推举 → 俯卧撑」** 之间切换动作，三组练完或词组上屏、连击、点击互动时自动触发金色闪星 **「健美展示造型」**！
 
-- **顶部迷你卡通动漫肌肉小人（参考 `flash-mascot` 2.5D 看板娘技术架构）**：
-  - **全套 4 组 `512×512` 9 帧（16 步往返循环）真逐帧精灵图集**（全部由 Codex `image_generation_animation` 生成：`art/{curl,press,pushup,flex}_anim.gif`，4 套常驻 GPU 恰好 **`4.00 MiB / 4.00 MiB`** 满配上限，零驱逐、切姿 0 Fuel）
-  - 单 Pass 60 FPS WGSL 着色器（`src/workout.wgsl`）+ CPU 双端逐帧播放：
-    - **哑铃弯举（真逐帧动画）**：双脚像素级锁死候选条顶边，左右手平滑交替弯举至肩前并露齿微汗发力
-    - **过顶推举（真逐帧动画）**：双哑铃从齐肩蓄力一路推举至头顶锁直，顶峰弹出漫画发力线 `\|/`
-    - **俯卧撑（真逐帧动画）**：双手与脚尖像素级锚定候选条顶边，完整演绎直臂撑起 → 屈肘下压 → 贴地爆汗 → 强力推起
-    - **展示造型（真逐帧动画）**：收拳蓄力 → 展开双臂摆出正面双肱二头肌顶峰造型 + 灿烂大笑 + 金色闪星 `✦` 逐帧绽放，叠加金色外发光与肌肉扫光
-  - 像素对齐自然眨眼与开心笑眼表情无缝融合，完整适配 macOS 深色/浅色桌面
-- **打字驱动切姿与轻互动**：
-  - 静止时保持稳健节奏持续锻炼；打字时自动提速，每输入 `switch_keys`（默认 4）键弹性切换下一组锻炼动作，三组练完自动展示造型
-  - 词组上屏、14 连击里程碑或点击小人身体也会立即触发「展示造型」
-  - 非抢焦点击：点小人头部/发带立即换动作、点身体立刻秀造型、悬停点右下迷你 `💪` 角标查看累计撸铁与展示次数（持久化至 `save.bin`）
-  - 零依赖合成轻快铁片按键音、切姿弹跳音、上屏展示闪星和弦
+> 本仓库完全独立可构建，适合作为 **「如何用 Rust 从零开发一个带动画、自定义 WGSL 着色器、合成音效、持久化存档与热调参数的 Flash Pinyin WASM 主题」** 的完整参考模板。
 
-## 构建、验证与安装
+## 实机预览（深色 / 浅色模式）
 
-前置要求：已安装 Rust `wasm32-unknown-unknown` 目标以及 `flash-pinyin-cli`。
+| 深色桌面 | 浅色桌面 |
+| :---: | :---: |
+| ![Dark Preview](docs/preview-dark.webp) | ![Light Preview](docs/preview-light.webp) |
+
+### 全套 4 组 16 步真逐帧循环动作
+
+| 哑铃弯举 (`curl`) | 过顶推举 (`press`) | 俯卧撑 (`pushup`) | 展示造型 (`flex`) |
+| :---: | :---: | :---: | :---: |
+| <img src="art/curl_anim.gif" width="150" /> | <img src="art/press_anim.gif" width="150" /> | <img src="art/pushup_anim.gif" width="150" /> | <img src="art/flex_anim.gif" width="150" /> |
+
+---
+
+## 核心技术特性
+
+- **全套 4 组 `512 × 512` 9 帧（16 步往返循环）真逐帧精灵图集**：
+  - 4 套图集总 GPU 显存占用恰好 **`4.00 MiB / 4.00 MiB`**（满配常驻宿主纹理缓存，零驱逐、切姿 0 Fuel）
+  - 经主角色净身高（发顶 → 鞋底）+ 发带头宽 + 双鞋水平中点严格归一化，切换动作与高举哑铃时主角色身高与站位纹丝不动
+  - 采用零依赖单遍 `FMR1` u32-RLE 压缩，最终 Release `.wasm` 体积仅 **`~1.12 MiB`**（上限 `4 MiB`）
+- **单 Pass 60 FPS WGSL 着色器（`src/workout.wgsl`）+ CPU 回退双端同步**：
+  - 3×3 精灵表无渗色 UV 采样 + 底部锚定切姿弹性挤压拉伸（Squash & Stretch）
+  - 展示造型金色外发光轮廓（Aura）、斜向肌肉高光扫光与深浅桌面自适应边缘光
+  - Metal GPU 实测端到端渲染平均 **`~0.38 ms/帧`**（WASM 侧仅 `~10 µs`），无 GPU 环境自动回退 `draw_sprites` 逐帧播放
+- **完整的 Flash Pinyin Theme ABI v1 能力示范**：
+  - `BackdropSpec::CustomTransparent` 透明异形窗口 + 固定卡宽防抖布局（完整支持横向紧凑、竖排列表、3 列展开模式与精确 `HitRegion`）
+  - 非抢焦轻互动（`HitTarget::Custom`）：点头部立即换动作、点身体立刻秀造型、悬停点迷你 `💪` 角标查看持久化累计数据（`save.bin`）
+  - 零外部音频文件：纯 Rust 程序化合成铁片按键音、切姿弹跳音、上屏展示闪星和弦
+  - `SYSTEM_METRICS` 硬件遥测彩蛋（高 CPU 温度飘汗 / 深夜加练提醒）与 9 项可热调主题参数（`params_schema`）
+
+---
+
+## 项目结构（Rust 主题开发导览）
+
+```text
+flash-pinyin-workout/
+├── Cargo.toml                     # 独立 cdylib WASM 工程，依赖 flash-pinyin-theme-sdk（opt-level = 3）
+├── build.rs                       # 将烘焙图集与元数据注入 OUT_DIR，支持环境变量覆盖主题信息
+├── src/
+│   ├── lib.rs                     # ThemePlugin 主入口：metadata / params_schema / preedit_style / on_event / fit_capacity / layout / render
+│   ├── atlas.rs                   # 零依赖 FMR1 u32-RLE 解码器、按需懒加载上传 GPU 纹理与 4 MiB 预算单测
+│   ├── atlas_meta.rs              # 烘焙脚本自动生成的图集与角色元数据常量
+│   ├── rig.rs                     # 持续锻炼节奏时钟、打字切姿与展示造型状态机、二阶弹簧物理、save.bin 存档
+│   ├── workout.wgsl               # 符合 naga / Metal / GLES3 沙箱规范的单 Pass 片段着色器
+│   └── audio.rs                   # 零资源体积 PCM 合成健身音效
+├── scripts/
+│   ├── bake-workout-atlas.py      # GIF/PNG 扣底去白洞、等身高归一化、打包 512×512 FMR1 RLE 精灵表
+│   └── dev.sh                     # 一键单测、WASM 编译、ABI/WGSL 沙箱校验、动图预览、性能基准与热安装
+├── art/                           # 4 套静态参考原画 PNG 与 4 套 16 帧循环动画 GIF
+├── assets/                        # 烘焙产物 pose_{curl,press,pushup,flex}.rle
+└── docs/
+    └── animated-pose-pipeline.md  # 完整逐帧动作制作、等身高对齐与集成 SOP 文档
+```
+
+---
+
+## 快速构建与安装
+
+前置要求：已安装 Rust（含 `wasm32-unknown-unknown` 目标）以及 `flash-pinyin-cli`。
 
 ```sh
-# 1. 确保已安装 WASM 编译目标
+# 1. 添加 WASM 编译目标
 rustup target add wasm32-unknown-unknown
 
-# 2. 编译、沙箱验证并直接安装激活到闪电拼音
+# 2. 编译、沙箱验证并安装激活到闪电拼音
 ./scripts/dev.sh --install
 
-# 或一次性执行单测、验证、深浅双色动图预览、性能基准与安装
+# 或一次性执行：原生单测 + WASM 编译 + 沙箱校验 + 深浅动图预览 + 120 帧基准 + 热安装
 ./scripts/dev.sh --all
 ```
 
-## 可调主题参数
+---
+
+## 实时可调主题参数
+
+安装后可通过 `flash-pinyin-cli theme param` 或闪电拼音主题中心热调整（即时生效，无需重启）：
 
 ```sh
-# 查看所有支持的参数
+# 查看全部 9 项参数定义
 flash-pinyin-cli theme param list --id flash-pinyin-workout --pretty
 
 # 调整小人尺寸与顶部位置（right | center | left）
@@ -46,18 +94,24 @@ flash-pinyin-cli theme param set --id flash-pinyin-workout mascot_scale=0.9 masc
 flash-pinyin-cli theme param set --id flash-pinyin-workout pose_mode=pushup
 
 # 调整切姿频率、动效幅度与配色（ember | system | crimson | cyan）
-flash-pinyin-cli theme param set --id flash-pinyin-workout switch_keys=6 accent_style=ember
+flash-pinyin-cli theme param set --id flash-pinyin-workout switch_keys=4 accent_style=ember
 ```
 
-## 自定义原画与逐帧动画二次烘焙
+---
 
-如需替换静态原画或使用 Codex `image_generation_animation` 为其余动作（弯举 / 推举 / 展示造型等）制作完整逐帧循环 GIF 并集成到主题中，请直接参考完整流水线文档：
+## 二次开发与自定义动作烘焙
+
+如果你想基于本仓库替换为自己的角色或新增逐帧动作，请直接阅读完整流程文档：
 
 - [docs/animated-pose-pipeline.md](docs/animated-pose-pipeline.md)
 
-更新原画或 `art/*_anim.gif` 后执行：
+替换 `art/*_anim.gif` 后只需重新烘焙并热安装（无需修改任何 Rust 或 WGSL 代码）：
 
 ```sh
 python3 scripts/bake-workout-atlas.py
 ./scripts/dev.sh --install
 ```
+
+## License
+
+Dual-licensed under [MIT](LICENSE) or Apache-2.0.
