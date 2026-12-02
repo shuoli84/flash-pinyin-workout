@@ -1,5 +1,8 @@
 # Flash Pinyin Workout（闪电健身 · 迷你猛男）
 
+[![Build WASM](https://github.com/shuoli84/flash-pinyin-workout/actions/workflows/build-wasm.yml/badge.svg)](https://github.com/shuoli84/flash-pinyin-workout/actions/workflows/build-wasm.yml)
+[![flash-pinyin-theme-sdk](https://img.shields.io/crates/v/flash-pinyin-theme-sdk?label=flash-pinyin-theme-sdk)](https://crates.io/crates/flash-pinyin-theme-sdk)
+
 一个使用 **Rust + WebAssembly + WGSL** 编写的独立 **[Flash Pinyin（闪电拼音）](https://flash-pinyin.shuo23333.app)** 动态主题参考示例仓库，直接基于已发布到 crates.io 的 [`flash-pinyin-theme-sdk`](https://crates.io/crates/flash-pinyin-theme-sdk) 构建。
 
 一位小巧可爱的卡通动漫（Q 版）肌肉小人站在候选条顶边持续撸铁锻炼：随着你的打字节奏实时提速并在 **「哑铃弯举 → 过顶推举 → 俯卧撑」** 之间切换动作，三组练完或词组上屏、连击、点击互动时自动触发金色闪星 **「健美展示造型」**！
