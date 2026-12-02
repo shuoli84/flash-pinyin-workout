@@ -1,0 +1,23 @@
+[workspace]
+
+[package]
+name = "flash-pinyin-workout"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+description = "Chibi 2.5D cartoon muscle mascot working out on top of the Flash Pinyin candidate bar — switches exercises as you type and strikes a sparkling bodybuilding flex pose"
+build = "build.rs"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+flash-pinyin-theme-sdk = { path = "../s-ime/crates/flash-pinyin-theme-sdk" }
+
+[profile.release]
+# Always use opt-level = 3 (not "z"/"s"): keeps RLE decode & physics loops fast.
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
